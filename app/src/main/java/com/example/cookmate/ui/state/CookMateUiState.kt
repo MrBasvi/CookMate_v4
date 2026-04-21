@@ -22,5 +22,6 @@ data class CookMateUiState(
     val selectedMealId: String? = null,
     val favorites: List<String> = emptyList(),
     val favoriteMeals: List<Meal> = emptyList(),
-    val allMeals: List<Meal> = emptyList()
+    val allMeals: List<Meal> = emptyList(),
+    val showOnlyFavorites: Boolean = false
 )

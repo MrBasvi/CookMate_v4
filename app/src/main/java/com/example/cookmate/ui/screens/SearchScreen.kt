@@ -1,6 +1,5 @@
 package com.example.cookmate.ui.screens
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -25,32 +21,28 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import com.example.cookmate.data.model.Meal
+import com.example.cookmate.ui.state.CookMateUiState
 import com.example.cookmate.ui.state.MealUiState
-import com.example.cookmate.ui.viewmodel.CookMateViewModel
 
 @Composable
 fun SearchScreen(
-    viewModel: CookMateViewModel,
-    onMealSelected: (String) -> Unit
+    uiState: CookMateUiState,
+    onSearchQueryChange: (String) -> Unit,
+    onRetrySearch: () -> Unit,
+    onShowOnlyFavoritesChange: (Boolean) -> Unit,
+    onMealSelected: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState(initial = com.example.cookmate.ui.state.CookMateUiState())
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -71,7 +63,7 @@ fun SearchScreen(
 
         OutlinedTextField(
             value = uiState.searchQuery,
-            onValueChange = { viewModel.updateSearchQuery(it) },
+            onValueChange = onSearchQueryChange,
             label = { Text("Поиск рецептов") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth(),
@@ -80,11 +72,21 @@ fun SearchScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Button(
-            onClick = { viewModel.submitSearch() },
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Поиск")
+            Text(
+                text = "Только избранное",
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Switch(
+                checked = uiState.showOnlyFavorites,
+                onCheckedChange = onShowOnlyFavoritesChange
+            )
         }
 
         when (val state = uiState.mealListState) {
@@ -104,7 +106,7 @@ fun SearchScreen(
                             meal = meal,
                             isFavorite = meal.idMeal in uiState.favorites,
                             onMealClick = { onMealSelected(meal.idMeal) },
-                            onFavoriteClick = { viewModel.toggleFavorite(meal.idMeal) }
+                            onFavoriteClick = { onToggleFavorite(meal.idMeal) }
                         )
                     }
                 }
@@ -143,10 +145,10 @@ fun SearchScreen(
                                 text = state.message,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onErrorContainer,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                textAlign = TextAlign.Center
                             )
                             Button(
-                                onClick = { viewModel.submitSearch() },
+                                onClick = { onRetrySearch() },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error
                                 )

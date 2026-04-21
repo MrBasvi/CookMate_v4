@@ -6,9 +6,6 @@ import com.example.cookmate.data.model.Ingredient
 import com.example.cookmate.data.model.Meal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -29,18 +26,6 @@ class MealRepository @Inject constructor(
         }
     }
 
-    fun searchMealsByNameFlow(name: String): Flow<List<Meal>> = flow {
-        try {
-            val response = apiService.searchMealsByName(name)
-            val meals = response.meals?.map { it.toMeal() } ?: emptyList()
-            emit(meals)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            throw Exception("Ошибка поиска: ${e.localizedMessage}")
-        }
-    }.flowOn(Dispatchers.IO)
-    
     suspend fun getMealDetails(mealId: String): Meal {
         return withContext(Dispatchers.IO) {
             try {

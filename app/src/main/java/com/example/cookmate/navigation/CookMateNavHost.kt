@@ -21,6 +21,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.cookmate.ui.state.CookMateUiState
 import com.example.cookmate.ui.screens.DetailScreen
 import com.example.cookmate.ui.screens.FavoritesScreen
 import com.example.cookmate.ui.screens.SearchScreen
@@ -38,7 +39,7 @@ fun CookMateNavHost(
     viewModel: CookMateViewModel = hiltViewModel()
 ) {
     val (selectedTab, setSelectedTab) = remember { mutableStateOf(CookMateRoutes.SEARCH) }
-    val uiState by viewModel.uiState.collectAsState(initial = com.example.cookmate.ui.state.CookMateUiState())
+    val uiState by viewModel.uiState.collectAsState(initial = CookMateUiState())
 
     Column(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -48,10 +49,14 @@ fun CookMateNavHost(
         ) {
             composable(CookMateRoutes.SEARCH) {
                 SearchScreen(
-                    viewModel = viewModel,
+                    uiState = uiState,
+                    onSearchQueryChange = viewModel::updateSearchQuery,
+                    onRetrySearch = viewModel::retrySearch,
+                    onShowOnlyFavoritesChange = viewModel::setShowOnlyFavorites,
                     onMealSelected = { mealId ->
                         navController.navigate("${CookMateRoutes.DETAIL}/$mealId")
-                    }
+                    },
+                    onToggleFavorite = viewModel::toggleFavorite
                 )
             }
 
@@ -75,8 +80,11 @@ fun CookMateNavHost(
                 }
 
                 DetailScreen(
-                    viewModel = viewModel,
-                    onBackClick = { navController.popBackStack() }
+                    uiState = uiState,
+                    onBackClick = { navController.popBackStack() },
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onRetry = viewModel::selectMealForDetail,
+                    onClearDetail = viewModel::clearDetail
                 )
             }
         }

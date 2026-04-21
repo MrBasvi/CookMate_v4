@@ -28,8 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,15 +37,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.cookmate.ui.state.CookMateUiState
 import com.example.cookmate.ui.state.MealDetailUiState
-import com.example.cookmate.ui.viewmodel.CookMateViewModel
 
 @Composable
 fun DetailScreen(
-    viewModel: CookMateViewModel,
-    onBackClick: () -> Unit
+    uiState: CookMateUiState,
+    onBackClick: () -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onRetry: (String) -> Unit,
+    onClearDetail: () -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsState(initial = com.example.cookmate.ui.state.CookMateUiState())
     val mealId = uiState.selectedMealId ?: return
 
     Column(
@@ -63,7 +63,7 @@ fun DetailScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = {
-                viewModel.clearDetail()
+                onClearDetail()
                 onBackClick()
             }) {
                 Icon(
@@ -72,18 +72,15 @@ fun DetailScreen(
                     modifier = Modifier.padding(end = 8.dp)
                 )
                 Text("Назад")
-            }            
-            if (uiState.selectedMealId != null) {
-                IconButton(onClick = {
-                    viewModel.toggleFavorite(uiState.selectedMealId!!)
-                }) {
-                    Icon(
-                        imageVector = if (uiState.selectedMealId in uiState.favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = "Добавить в избранное",
-                        tint = if (uiState.selectedMealId in uiState.favorites) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }        }
+            }
+            IconButton(onClick = { onToggleFavorite(mealId) }) {
+                Icon(
+                    imageVector = if (mealId in uiState.favorites) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Добавить в избранное",
+                    tint = if (mealId in uiState.favorites) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         when (val detailState = uiState.mealDetailState) {
             is MealDetailUiState.Loading -> {
@@ -251,7 +248,7 @@ fun DetailScreen(
                                 textAlign = TextAlign.Center
                             )
                             Button(
-                                onClick = { viewModel.selectMealForDetail(mealId) },
+                                onClick = { onRetry(mealId) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error
                                 )

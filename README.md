@@ -3,65 +3,83 @@ CookMate
 ФИО: Басов Иван Алексеевич  
 Группа: Б9123-09.03.03пикд
 
-ДЗ №5: Flow-based Reactive Architecture
+## ДЗ №6: Flow поверх проекта ДЗ №4/5
 
-Реактивная архитектура построена на 5+ независимых источниках данных:
+Проект сохраняет стек прошлых работ: Compose only, Hilt, Retrofit, Room, Navigation Compose, Repository, ViewModel, coroutines и `viewModelScope`.
 
-1. Search Query (SharedFlow) - с debounce(300ms) + distinctUntilChanged
-	- Пользовательский ввод преобразуется в поток
-	- flatMapLatest отменяет старый запрос при новом query
+## Реактивная логика
 
-2. Category Filter (StateFlow) - фильтр категории
-	- combine переоценивает результаты при смене фильтра
+UI-состояние собирается не через ручной `copy` всего экрана, а из независимых потоков:
 
-3. Show Only Favorites (StateFlow из DataStore) - сохраняемое пользовательское предпочтение
-	- Автоматически фильтрует результаты поиска в реальном времени
+1. `searchQuery: StateFlow<String>`
+   - пользовательский ввод является источником поиска;
+   - поиск запускается по мере ввода, без обязательной кнопки submit;
+   - применяется `debounce(350)` и `distinctUntilChanged()`.
 
-4. Favorites (StateFlow из Room) - все избранные рецепты
-	- Синхронизировано с БД, обновляется при добавлении/удалении
+2. `refreshRequests: SharedFlow<Unit>`
+   - поток действий Retry/Refresh;
+   - объединяется с текущим query и заново запускает поиск.
 
-5. API Results (Repository Flow) - результаты поиска рецептов
-	- flatMapLatest вызывает searchMealsByNameFlow(query)
+3. `favoritesFromRoom: Flow<List<Meal>>`
+   - data-layer источник из Room;
+   - избранное автоматически обновляет Search/Favorites/Detail UI.
 
-Используемые операторы Flow:
-- debounce(300) - отсрочка запроса при печати пользователя
-- distinctUntilChanged() - исключить повторяющиеся запросы
-- flatMapLatest() - отменить предыдущий API запрос
-- combine() - объединить все 5 источников в одно UI состояние
-- stateIn() - преобразовать в StateFlow
-- map(), catch() - трансформирование данных
+4. `showOnlyFavoritesFlow: Flow<Boolean>`
+   - data-layer источник из DataStore;
+   - переключатель "Только избранное" сохраняется и сразу влияет на список.
 
-Ключевые компоненты:
-- PreferencesManager - управление preferences через DataStore
-- CookMateViewModel - реактивная логика с combine/flatMapLatest
-- MealRepository - Flow методы для API запросов
+5. `selectedMealId + mealDetailState`
+   - длительное состояние выбранного detail;
+   - detail читает избранное из Room перед API и fallback-ится в Room при ошибке сети.
 
----
+## Используемые Flow-операторы
 
-Используемые API:
-1. TheMealDB: https://www.themealdb.com/api.php
-	- GET /search.php?s={name}
-	- GET /lookup.php?i={id}
+- `combine()` - собирает query, retry, Room favorites, DataStore-настройку, selected detail и detail-state в один `CookMateUiState`.
+- `debounce(350)` - не отправляет API-запрос на каждый символ.
+- `distinctUntilChanged()` - не повторяет одинаковый поиск.
+- `flatMapLatest()` - отменяет устаревший API-запрос при новом query.
+- `map()` - преобразует API-результат в `MealUiState`.
+- `onStart()` - выдаёт `Loading` перед сетевым запросом и стартовый retry-сигнал.
+- `catch()` - переводит ошибки поиска в `Error + Retry`.
+- `stateIn()` - держит актуальное состояние для UI.
 
-Что хранится в Room:
-1. favourite_meals
-	- Добавленные в избранное рецепты сохраняются в БД
-	- После перезапуска приложения все рецепты, ингредиенты и картинки восстанавливаются
+## Почему Flow используется по назначению
 
-Как проверить:
-1. Найти рецепт, открыть detail, добавить в избранное
-2. Полностью закрыть приложение
-3. Выключить интернет
-4. Открыть приложение → Избранное → открыть detail
-5. Рецепт, ингредиенты и картинка остались (данные берутся из БД)
+- Экран списка зависит одновременно от ввода, retry-событий, Room, DataStore и результата API.
+- `allMeals` больше не мутируется побочным эффектом внутри flow-цепочки: список выводится из текущего search-result, избранного и detail.
+- SharedFlow не используется как snackbar/navigation event bus; он моделирует поток пользовательских refresh/retry действий.
+- Search и Detail экраны получают состояние и callbacks, а не работают напрямую с ViewModel.
 
-Скриншоты:
-1. Скрины/List.jpg - основной список/поиск
-2. Скрины/Loading.jpg - состояние загрузки
-3. Скрины/Error.jpg - состояние ошибки (без сети)
-4. Скрины/Detail.jpg - экран detail рецепта
-5. Скрины/Favourites.jpg - экран избранного после перезапуска
-6. Скрины/Database.jpg - состояние таблицы Room (favourite_meals) в Database Inspector
+## Используемый API
+
+TheMealDB: https://www.themealdb.com/api.php
+
+- `GET /search.php?s={name}` - поиск рецептов
+- `GET /lookup.php?i={id}` - детали рецепта
+
+## Что хранится в Room
+
+Таблица: `favourite_meals`
+
+Сценарий: Favourites. Избранные рецепты сохраняются в Room, переживают перезапуск и автоматически влияют на UI через Room Flow.
+
+## Как проверить
+
+1. Начать вводить название рецепта, например `chicken`.
+2. Дождаться автоматического поиска после паузы ввода.
+3. Добавить рецепт в избранное.
+4. Включить "Только избранное" - список сразу отфильтруется.
+5. Перезапустить приложение - избранное и настройка фильтра останутся.
+6. Открыть detail избранного без интернета - данные берутся из Room.
+
+## Скриншоты
+
+1. `Скрины/list.jpg` - список/поиск.
+2. `Скрины/loading.jpg` - загрузка.
+3. `Скрины/error.jpg` - ошибка с Retry.
+4. `Скрины/detail.jpg` - detail рецепта.
+5. `Скрины/favorites.jpg` - избранное после перезапуска.
+6. `Скрины/database.jpg` - таблица Room `favourite_meals`.
 
 
 
